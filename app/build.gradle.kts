@@ -71,7 +71,7 @@ dependencies {
     // Embedded Go core library built via gomobile bind
     implementation(files("libs/mindloop.aar"))
 
-    implementation(platform("androidx.compose:compose-bom:2025.05.00"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
