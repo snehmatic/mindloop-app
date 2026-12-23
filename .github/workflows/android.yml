@@ -20,29 +20,29 @@ jobs:
 
     steps:
       - name: Checkout mindloop-app
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Checkout Mindloop Go core
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: snehmatic/mindloop
           ref: ${{ env.MINDLOOP_CORE_REF }}
           path: mindloop-core
 
       - name: Setup Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: mindloop-core/go.mod
           cache-dependency-path: mindloop-core/go.sum
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Setup Android SDK & NDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018"
 
@@ -61,7 +61,7 @@ jobs:
           gomobile bind -v -target=android/arm64 -androidapi=26 -o ../app/libs/mindloop.aar ./mobile
 
       - name: Setup Gradle 8.11.1
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.11.1"
 
@@ -101,14 +101,14 @@ jobs:
           ls -lh "mindloop-v${{ steps.ver.outputs.name }}.apk"
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: mindloop-apk
           path: mindloop-v*.apk
 
       - name: Publish GitHub Release on tag
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: mindloop-v*.apk
           generate_release_notes: true
