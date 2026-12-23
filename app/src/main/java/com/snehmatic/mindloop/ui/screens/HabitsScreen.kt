@@ -53,7 +53,10 @@ import com.snehmatic.mindloop.ui.theme.LocalMindloopExtras
 import kotlinx.coroutines.launch
 
 @Composable
-fun HabitsScreen(refreshSignal: Int) {
+fun HabitsScreen(
+    refreshSignal: Int,
+    onOpenHabit: (Long) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val extras = LocalMindloopExtras.current
@@ -116,7 +119,7 @@ fun HabitsScreen(refreshSignal: Int) {
         } else {
             items(active, key = { it.id }) { habit ->
                 val done = habit.actualCount >= habit.targetCount
-                MindloopCard {
+                MindloopCard(onClick = { onOpenHabit(habit.id) }) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

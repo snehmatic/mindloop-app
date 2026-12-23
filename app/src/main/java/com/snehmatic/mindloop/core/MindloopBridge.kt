@@ -175,6 +175,194 @@ object MindloopBridge {
     suspend fun deleteHabit(id: Long): Result<Unit> =
         callRaw("habit.delete", JSONObject().put("id", id)).map { }
 
+    suspend fun getHabitDetail(id: Long): Result<HabitDetailData> =
+        callRaw("habit.getDetail", JSONObject().put("id", id)).map { env ->
+            val d = env.getJSONObject("data")
+            val hmObj = d.optJSONObject("heatmap") ?: JSONObject()
+            val hm = buildMap<String, Double> {
+                val keys = hmObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    put(k, hmObj.optDouble(k, 0.0))
+                }
+            }
+            HabitDetailData(
+                habit = d.getJSONObject("habit").toHabitItem(),
+                streak = d.optInt("streak", 0),
+                heatmap = hm,
+                totalLogs = d.optInt("total_logs", 0),
+            )
+        }
+
+    // --- Quote ---
+    suspend fun fetchQuote(): Result<QuoteData> =
+        callRaw("quote.get").map { env ->
+            val d = env.getJSONObject("data")
+            QuoteData(text = d.optString("q"), author = d.optString("a"))
+        }
+
+    // --- Journal ---
+    suspend fun listJournal(): Result<List<JournalItem>> =
+        callRaw("journal.list").map { env ->
+            val arr = env.optJSONArray("data") ?: JSONArray()
+            buildList { for (i in 0 until arr.length()) add(arr.getJSONObject(i).toJournalItem()) }
+        }
+
+    suspend fun createJournal(title: String, content: String, mood: String): Result<Unit> =
+        callRaw(
+            "journal.create",
+            JSONObject().put("title", title).put("content", content).put("mood", mood)
+        ).map { }
+
+    suspend fun updateJournal(id: Long, title: String, content: String, mood: String): Result<JournalItem> =
+        callRaw(
+            "journal.update",
+            JSONObject().put("id", id).put("title", title).put("content", content).put("mood", mood)
+        ).map { it.getJSONObject("data").toJournalItem() }
+
+    suspend fun deleteJournal(id: Long): Result<Unit> =
+        callRaw("journal.delete", JSONObject().put("id", id)).map { }
+
+    // --- Notes ---
+    suspend fun listNotes(): Result<List<NoteItem>> =
+        callRaw("note.list").map { env ->
+            val arr = env.optJSONArray("data") ?: JSONArray()
+            buildList { for (i in 0 until arr.length()) add(arr.getJSONObject(i).toNoteItem()) }
+        }
+
+    suspend fun createNote(title: String, content: String, labels: String): Result<NoteItem> =
+        callRaw(
+            "note.create",
+            JSONObject().put("title", title).put("content", content).put("labels", labels)
+        ).map { it.getJSONObject("data").toNoteItem() }
+
+    suspend fun updateNote(id: Long, title: String, content: String, labels: String): Result<NoteItem> =
+        callRaw(
+            "note.update",
+            JSONObject().put("id", id).put("title", title).put("content", content).put("labels", labels)
+        ).map { it.getJSONObject("data").toNoteItem() }
+
+    suspend fun deleteNote(id: Long): Result<Unit> =
+        callRaw("note.delete", JSONObject().put("id", id)).map { }
+
+    // --- Summary ---
+    suspend fun getSummary(start: String = "", end: String = ""): Result<SummaryData> =
+        callRaw(
+            "summary.get",
+            JSONObject().apply {
+                if (start.isNotBlank() && end.isNotBlank()) {
+                    put("start", start)
+                    put("end", end)
+                }
+            }
+        ).map { env ->
+            val d = env.optJSONObject("data") ?: JSONObject()
+            val fObj = d.optJSONObject("focus") ?: JSONObject()
+            val hArr = d.optJSONArray("habits") ?: JSONArray()
+            val iArr = d.optJSONArray("intents") ?: JSONArray()
+            val labelsArr = d.optJSONArray("labels") ?: JSONArray()
+            val dfArr = d.optJSONArray("daily_focus") ?: JSONArray()
+            val dhArr = d.optJSONArray("daily_habits") ?: JSONArray()
+            val dpArr = d.optJSONArray("daily_points") ?: JSONArray()
+            val phArr = d.optJSONArray("peak_hours") ?: JSONArray()
+
+            SummaryData(
+                dateRange = d.optString("date_range"),
+                totalPoints = d.optInt("total_points"),
+                focus = FocusStatsData(
+                    totalSessions = fObj.optInt("TotalSessions"),
+                    totalDuration = fObj.optString("TotalDuration", "0 mins"),
+                    rawDuration = fObj.optDouble("RawDuration", 0.0),
+                    longestSession = fObj.optString("LongestSession", "0 mins"),
+                ),
+                habits = buildList {
+                    for (i in 0 until hArr.length()) {
+                        val o = hArr.getJSONObject(i)
+                        add(
+                            HabitStatItem(
+                                habitName = o.optString("HabitName"),
+                                completionRate = o.optDouble("CompletionRate", 0.0),
+                                logsTracked = o.optInt("LogsTracked"),
+                                logsCompleted = o.optInt("LogsCompleted"),
+                            )
+                        )
+                    }
+                },
+                intents = buildList {
+                    for (i in 0 until iArr.length()) {
+                        val o = iArr.getJSONObject(i)
+                        add(IntentStatItem(o.optString("IntentName"), o.optString("Status")))
+                    }
+                },
+                tasksCompleted = d.optInt("tasks_completed"),
+                labels = buildList { for (i in 0 until labelsArr.length()) add(labelsArr.optString(i)) },
+                dailyFocus = buildList { for (i in 0 until dfArr.length()) add(dfArr.optDouble(i, 0.0)) },
+                dailyHabits = buildList { for (i in 0 until dhArr.length()) add(dhArr.optInt(i, 0)) },
+                dailyPoints = buildList { for (i in 0 until dpArr.length()) add(dpArr.optInt(i, 0)) },
+                peakHours = buildList {
+                    for (i in 0 until 24) add(if (i < phArr.length()) phArr.optInt(i, 0) else 0)
+                },
+            )
+        }
+
+    // --- AI ---
+    suspend fun getAISettings(): Result<AISettingsData> =
+        callRaw("ai.settings.get").map { env ->
+            val d = env.optJSONObject("data") ?: JSONObject()
+            AISettingsData(
+                provider = d.optString("provider", "gemini"),
+                model = d.optString("model"),
+                hasToken = d.optBoolean("has_token"),
+                baseUrl = d.optString("base_url"),
+            )
+        }
+
+    suspend fun saveAISettings(provider: String, model: String, token: String, baseUrl: String): Result<AISettingsData> =
+        callRaw(
+            "ai.settings.save",
+            JSONObject()
+                .put("provider", provider)
+                .put("model", model)
+                .put("token", token)
+                .put("base_url", baseUrl)
+        ).map { env ->
+            val d = env.optJSONObject("data") ?: JSONObject()
+            AISettingsData(
+                provider = d.optString("provider", provider),
+                model = d.optString("model", model),
+                hasToken = d.optBoolean("has_token"),
+                baseUrl = d.optString("base_url", baseUrl),
+            )
+        }
+
+    suspend fun listAIModels(): Result<List<String>> =
+        callRaw("ai.models.list").map { env ->
+            val arr = env.optJSONObject("data")?.optJSONArray("models") ?: JSONArray()
+            buildList { for (i in 0 until arr.length()) add(arr.optString(i)) }
+        }
+
+    suspend fun testAIConnection(provider: String, model: String, token: String, baseUrl: String): Result<String> =
+        callRaw(
+            "ai.test",
+            JSONObject()
+                .put("provider", provider)
+                .put("model", model)
+                .put("token", token)
+                .put("base_url", baseUrl)
+        ).map { env -> env.optJSONObject("data")?.optString("message") ?: "Connected!" }
+
+    suspend fun aiChunk(type: String, id: Long): Result<List<String>> =
+        callRaw("ai.chunk", JSONObject().put("type", type).put("id", id)).map { env ->
+            val arr = env.optJSONObject("data")?.optJSONArray("created") ?: JSONArray()
+            buildList { for (i in 0 until arr.length()) add(arr.optString(i)) }
+        }
+
+    suspend fun generateAIJournal(period: String): Result<GeneratedJournalData> =
+        callRaw("ai.journal.generate", JSONObject().put("period", period)).map { env ->
+            val d = env.getJSONObject("data")
+            GeneratedJournalData(d.optString("title"), d.optString("content"))
+        }
+
     // --- Quick Dump ---
     suspend fun createDump(content: String): Result<DumpItem> =
         callRaw("dump.create", JSONObject().put("content", content)).map {
@@ -324,5 +512,23 @@ object MindloopBridge {
         id = optLong("id"),
         content = optString("content"),
         createdAt = optString("created_at"),
+    )
+
+    private fun JSONObject.toJournalItem() = JournalItem(
+        id = optLong("id"),
+        title = optString("title"),
+        content = optString("content"),
+        mood = optString("mood", "neutral"),
+        createdAt = optString("created_at"),
+        updatedAt = optString("updated_at"),
+    )
+
+    private fun JSONObject.toNoteItem() = NoteItem(
+        id = optLong("id"),
+        title = optString("title"),
+        content = optString("content"),
+        labels = optString("labels"),
+        createdAt = optString("created_at"),
+        updatedAt = optString("updated_at"),
     )
 }

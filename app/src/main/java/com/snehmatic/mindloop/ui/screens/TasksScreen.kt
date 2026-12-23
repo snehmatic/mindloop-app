@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -63,6 +65,7 @@ fun TasksScreen(refreshSignal: Int) {
     var newTaskTitle by remember { mutableStateOf("") }
     var expandedTaskIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var subtaskInputs by remember { mutableStateOf<Map<Long, String>>(emptyMap()) }
+    var chunkingTaskId by remember { mutableStateOf<Long?>(null) }
 
     fun reload() {
         scope.launch {
@@ -177,6 +180,38 @@ fun TasksScreen(refreshSignal: Int) {
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            }
+                        }
+                        if (!isDone) {
+                            IconButton(
+                                enabled = chunkingTaskId != task.id,
+                                onClick = {
+                                    chunkingTaskId = task.id
+                                    expandedTaskIds = expandedTaskIds + task.id
+                                    scope.launch {
+                                        MindloopBridge.aiChunk("task", task.id)
+                                            .onSuccess { created ->
+                                                chunkingTaskId = null
+                                                MindloopBridge.emitToast("Added ${created.size} micro-steps!")
+                                                reload()
+                                            }
+                                            .onFailure {
+                                                chunkingTaskId = null
+                                                MindloopBridge.emitToast(it.message ?: "Configure AI token in Settings", true)
+                                            }
+                                    }
+                                },
+                            ) {
+                                if (chunkingTaskId == task.id) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(
+                                        Icons.Rounded.AutoFixHigh,
+                                        contentDescription = "AI Chunk into micro-steps",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
                             }
                         }
                         IconButton(onClick = {

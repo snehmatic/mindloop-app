@@ -58,9 +58,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.snehmatic.mindloop.BuildConfig
+import com.snehmatic.mindloop.core.AISettingsData
 import com.snehmatic.mindloop.core.DashboardData
 import com.snehmatic.mindloop.core.DumpItem
 import com.snehmatic.mindloop.core.MindloopBridge
+import com.snehmatic.mindloop.core.QuoteData
 import com.snehmatic.mindloop.core.SettingsData
 import com.snehmatic.mindloop.ui.components.EmptyStateCard
 import com.snehmatic.mindloop.ui.components.MindloopCard
@@ -75,6 +77,10 @@ import java.io.File
 @Composable
 fun MoreScreen(
     onOpenIntent: () -> Unit,
+    onOpenJournal: () -> Unit,
+    onOpenNotes: () -> Unit,
+    onOpenVoid: () -> Unit,
+    onOpenSummary: () -> Unit,
     onOpenDumps: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
@@ -86,29 +92,19 @@ fun MoreScreen(
         item {
             Text("More", style = MaterialTheme.typography.headlineLarge)
             Text(
-                "Everything Mindloop, right in your pocket.",
+                "Every Mindloop tool, native & offline-first.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
         item { MoreRow(Icons.Rounded.GpsFixed, "Intent & Side Quests", "Single-threaded focus & interruptions", onOpenIntent) }
-        item { MoreRow(Icons.Rounded.Bolt, "Quick Dumps", "Review thoughts captured on the fly", onOpenDumps) }
-        item { MoreRow(Icons.Rounded.Settings, "Settings & Backup", "Name, OLED theme, JSON export/import", onOpenSettings) }
-
-        item {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "COMING IN v0.2 – v0.3",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        item { MoreRow(Icons.Rounded.Book, "Journal", "Mood + Markdown + AI drafts", onClick = null, soon = true) }
-        item { MoreRow(Icons.Rounded.NoteAlt, "Notes", "Labels + live Markdown notes", onClick = null, soon = true) }
-        item { MoreRow(Icons.Rounded.SelfImprovement, "The Void", "5/10/15m breathing + wakelock chime", onClick = null, soon = true) }
-        item { MoreRow(Icons.Rounded.BarChart, "Summary & Peak Hours", "Native charts + habit heatmap", onClick = null, soon = true) }
-        item { MoreRow(Icons.Rounded.AutoAwesome, "AI Chunker & Assistant", "Gemini, OpenAI & custom models", onClick = null, soon = true) }
+        item { MoreRow(Icons.Rounded.Book, "Journal", "Mood tracking & AI-generated reflections", onOpenJournal) }
+        item { MoreRow(Icons.Rounded.NoteAlt, "Notes", "Labels, search & Markdown capture", onOpenNotes) }
+        item { MoreRow(Icons.Rounded.SelfImprovement, "The Void", "5/10/15m breathing with singing bowl chime", onOpenVoid) }
+        item { MoreRow(Icons.Rounded.BarChart, "Summary & Peak Hours", "Native charts & consistency stats", onOpenSummary) }
+        item { MoreRow(Icons.Rounded.Bolt, "Quick Dumps", "Thoughts captured from FAB & Share Sheet", onOpenDumps) }
+        item { MoreRow(Icons.Rounded.Settings, "Settings, AI & Backup", "Profile, theme, AI provider & JSON backup", onOpenSettings) }
     }
 }
 
@@ -163,6 +159,7 @@ fun IntentScreen(refreshSignal: Int, onBack: () -> Unit) {
     var questInput by remember { mutableStateOf("") }
     var questNote by remember { mutableStateOf("") }
     var showQuestDialog by remember { mutableStateOf(false) }
+    var quote by remember { mutableStateOf<QuoteData?>(null) }
 
     fun reload() {
         scope.launch { MindloopBridge.getDashboard().onSuccess { dashboard = it } }
@@ -243,6 +240,27 @@ fun IntentScreen(refreshSignal: Int, onBack: () -> Unit) {
                             Icon(Icons.Rounded.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Start a Side Quest")
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    MindloopBridge.fetchQuote()
+                                        .onSuccess { quote = it }
+                                        .onFailure { MindloopBridge.emitToast(it.message ?: "Offline", true) }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Motivate Me")
+                        }
+                        quote?.let { q ->
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                "\"${q.text}\" — ${q.author}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
@@ -381,11 +399,24 @@ fun SettingsScreen(
     var gamification by remember { mutableStateOf(true) }
     var showCleanConfirm by remember { mutableStateOf(false) }
 
+    var aiSettings by remember { mutableStateOf(AISettingsData()) }
+    var aiProvider by remember { mutableStateOf("gemini") }
+    var aiModel by remember { mutableStateOf("") }
+    var aiToken by remember { mutableStateOf("") }
+    var aiBaseUrl by remember { mutableStateOf("") }
+    var aiStatus by remember { mutableStateOf("") }
+
     LaunchedEffect(Unit) {
         MindloopBridge.getSettings().onSuccess {
             settings = it
             nameInput = it.name
             gamification = it.gamification
+        }
+        MindloopBridge.getAISettings().onSuccess {
+            aiSettings = it
+            aiProvider = it.provider
+            aiModel = it.model
+            aiBaseUrl = it.baseUrl
         }
     }
 
@@ -498,6 +529,86 @@ fun SettingsScreen(
                             label = { Text(label) },
                         )
                     }
+                }
+            }
+        }
+
+        item {
+            MindloopCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("AI Configuration", style = MaterialTheme.typography.titleMedium)
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Token is encrypted with your Android Keystore key. Powers AI Task Chunker & Journal Drafts.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("gemini" to "Gemini", "openai" to "OpenAI", "custom" to "Custom").forEach { (key, label) ->
+                        FilterChip(selected = aiProvider == key, onClick = { aiProvider = key }, label = { Text(label) })
+                    }
+                }
+                if (aiProvider == "custom") {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = aiBaseUrl,
+                        onValueChange = { aiBaseUrl = it },
+                        label = { Text("Base URL (e.g. Ollama)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = aiModel,
+                    onValueChange = { aiModel = it },
+                    label = { Text("Model (e.g. gemini-2.5-flash)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = aiToken,
+                    onValueChange = { aiToken = it },
+                    label = { Text(if (aiSettings.hasToken) "API Token (saved — enter to replace)" else "API Token") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                MindloopBridge.saveAISettings(aiProvider, aiModel.trim(), aiToken.trim(), aiBaseUrl.trim())
+                                    .onSuccess {
+                                        aiSettings = it
+                                        aiToken = ""
+                                        aiStatus = "Saved securely."
+                                    }
+                                    .onFailure { aiStatus = it.message ?: "Save failed" }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Save AI") }
+                    OutlinedButton(
+                        onClick = {
+                            aiStatus = "Testing..."
+                            scope.launch {
+                                MindloopBridge.testAIConnection(aiProvider, aiModel.trim(), aiToken.trim(), aiBaseUrl.trim())
+                                    .onSuccess { aiStatus = it }
+                                    .onFailure { aiStatus = "Error: ${it.message}" }
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text("Test") }
+                }
+                if (aiStatus.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(aiStatus, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }

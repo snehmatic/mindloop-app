@@ -45,13 +45,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.snehmatic.mindloop.core.FocusItem
 import com.snehmatic.mindloop.core.MindloopBridge
+import com.snehmatic.mindloop.service.FocusTimerService
 import com.snehmatic.mindloop.ui.components.MindloopCard
 import com.snehmatic.mindloop.ui.theme.LocalMindloopExtras
 import kotlinx.coroutines.delay
@@ -61,9 +67,22 @@ import kotlin.math.roundToInt
 
 @Composable
 fun FocusScreen(refreshSignal: Int) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val extras = LocalMindloopExtras.current
+
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { FocusTimerService.sync(context) }
+
+    fun syncNotification() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            FocusTimerService.sync(context)
+        }
+    }
 
     var activeSession by remember { mutableStateOf<FocusItem?>(null) }
     var history by remember { mutableStateOf<List<FocusItem>>(emptyList()) }
@@ -185,7 +204,12 @@ fun FocusScreen(refreshSignal: Int) {
                                 Button(
                                     onClick = {
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        scope.launch { MindloopBridge.resumeFocus(s.id).onSuccess { reload() } }
+                                        scope.launch {
+                                            MindloopBridge.resumeFocus(s.id).onSuccess {
+                                                syncNotification()
+                                                reload()
+                                            }
+                                        }
                                     },
                                     modifier = Modifier.weight(1f).height(50.dp),
                                 ) {
@@ -197,7 +221,12 @@ fun FocusScreen(refreshSignal: Int) {
                                 OutlinedButton(
                                     onClick = {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        scope.launch { MindloopBridge.pauseFocus(s.id).onSuccess { reload() } }
+                                        scope.launch {
+                                            MindloopBridge.pauseFocus(s.id).onSuccess {
+                                                syncNotification()
+                                                reload()
+                                            }
+                                        }
                                     },
                                     modifier = Modifier.weight(1f).height(50.dp),
                                 ) {
@@ -209,7 +238,12 @@ fun FocusScreen(refreshSignal: Int) {
                             Button(
                                 onClick = {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    scope.launch { MindloopBridge.stopFocus(s.id).onSuccess { reload() } }
+                                    scope.launch {
+                                        MindloopBridge.stopFocus(s.id).onSuccess {
+                                            FocusTimerService.stop(context)
+                                            reload()
+                                        }
+                                    }
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = extras.danger),
                                 modifier = Modifier.weight(1f).height(50.dp),
@@ -245,6 +279,7 @@ fun FocusScreen(refreshSignal: Int) {
                                         MindloopBridge.startFocus(t)
                                             .onSuccess {
                                                 titleInput = ""
+                                                syncNotification()
                                                 reload()
                                             }
                                             .onFailure { MindloopBridge.emitToast(it.message ?: "Failed", true) }

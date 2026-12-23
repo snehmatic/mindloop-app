@@ -36,10 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.snehmatic.mindloop.core.MindloopBridge
 import com.snehmatic.mindloop.core.MindloopEvent
 import com.snehmatic.mindloop.ui.components.ConfettiOverlay
@@ -47,12 +49,17 @@ import com.snehmatic.mindloop.ui.components.MilestoneDialog
 import com.snehmatic.mindloop.ui.components.QuickDumpSheet
 import com.snehmatic.mindloop.ui.screens.DumpsScreen
 import com.snehmatic.mindloop.ui.screens.FocusScreen
+import com.snehmatic.mindloop.ui.screens.HabitDetailScreen
 import com.snehmatic.mindloop.ui.screens.HabitsScreen
 import com.snehmatic.mindloop.ui.screens.HomeScreen
 import com.snehmatic.mindloop.ui.screens.IntentScreen
+import com.snehmatic.mindloop.ui.screens.JournalScreen
 import com.snehmatic.mindloop.ui.screens.MoreScreen
+import com.snehmatic.mindloop.ui.screens.NotesScreen
 import com.snehmatic.mindloop.ui.screens.SettingsScreen
+import com.snehmatic.mindloop.ui.screens.SummaryScreen
 import com.snehmatic.mindloop.ui.screens.TasksScreen
+import com.snehmatic.mindloop.ui.screens.VoidScreen
 import com.snehmatic.mindloop.ui.theme.MindloopTheme
 import com.snehmatic.mindloop.ui.theme.Orange500
 import com.snehmatic.mindloop.ui.theme.ThemeMode
@@ -68,10 +75,12 @@ class MainActivity : ComponentActivity() {
             ThemeMode.valueOf(prefs.getString("theme_mode", ThemeMode.DARK.name) ?: ThemeMode.DARK.name)
         }.getOrDefault(ThemeMode.DARK)
 
+        val startDest = intent?.getStringExtra("navigate_to") ?: "home"
         setContent {
             var themeMode by remember { mutableStateOf(initialMode) }
             MindloopTheme(themeMode = themeMode) {
                 MindloopRoot(
+                    startDestination = startDest,
                     themeMode = themeMode,
                     onThemeModeChange = { mode ->
                         themeMode = mode
@@ -95,6 +104,7 @@ private val bottomTabs = listOf(
 
 @Composable
 private fun MindloopRoot(
+    startDestination: String,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
 ) {
@@ -170,7 +180,7 @@ private fun MindloopRoot(
         ) { innerPadding ->
             NavHost(
                 navController = navController,
-                startDestination = "home",
+                startDestination = startDestination,
                 modifier = Modifier.padding(innerPadding),
             ) {
                 composable("home") {
@@ -184,10 +194,26 @@ private fun MindloopRoot(
                 }
                 composable("focus") { FocusScreen(refreshSignal = refreshSignal) }
                 composable("tasks") { TasksScreen(refreshSignal = refreshSignal) }
-                composable("habits") { HabitsScreen(refreshSignal = refreshSignal) }
+                composable("habits") {
+                    HabitsScreen(
+                        refreshSignal = refreshSignal,
+                        onOpenHabit = { id -> navController.navigate("habit/$id") },
+                    )
+                }
+                composable(
+                    route = "habit/{id}",
+                    arguments = listOf(navArgument("id") { type = NavType.LongType }),
+                ) { entry ->
+                    val id = entry.arguments?.getLong("id") ?: 0L
+                    HabitDetailScreen(habitId = id, onBack = { navController.popBackStack() })
+                }
                 composable("more") {
                     MoreScreen(
                         onOpenIntent = { navController.navigate("intent") },
+                        onOpenJournal = { navController.navigate("journal") },
+                        onOpenNotes = { navController.navigate("notes") },
+                        onOpenVoid = { navController.navigate("void") },
+                        onOpenSummary = { navController.navigate("summary") },
                         onOpenDumps = { navController.navigate("dumps") },
                         onOpenSettings = { navController.navigate("settings") },
                     )
@@ -195,6 +221,10 @@ private fun MindloopRoot(
                 composable("intent") {
                     IntentScreen(refreshSignal = refreshSignal, onBack = { navController.popBackStack() })
                 }
+                composable("journal") { JournalScreen(onBack = { navController.popBackStack() }) }
+                composable("notes") { NotesScreen(onBack = { navController.popBackStack() }) }
+                composable("void") { VoidScreen(onExit = { navController.popBackStack() }) }
+                composable("summary") { SummaryScreen(onBack = { navController.popBackStack() }) }
                 composable("dumps") {
                     DumpsScreen(refreshSignal = refreshSignal, onBack = { navController.popBackStack() })
                 }

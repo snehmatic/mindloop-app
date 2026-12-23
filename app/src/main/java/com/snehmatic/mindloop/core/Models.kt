@@ -72,6 +72,81 @@ data class DumpItem(
     val createdAt: String = "",
 )
 
+data class HabitDetailData(
+    val habit: HabitItem,
+    val streak: Int = 0,
+    val heatmap: Map<String, Double> = emptyMap(),
+    val totalLogs: Int = 0,
+)
+
+data class JournalItem(
+    val id: Long,
+    val title: String,
+    val content: String,
+    val mood: String = "neutral",
+    val createdAt: String = "",
+    val updatedAt: String = "",
+)
+
+data class NoteItem(
+    val id: Long,
+    val title: String,
+    val content: String,
+    val labels: String = "",
+    val createdAt: String = "",
+    val updatedAt: String = "",
+)
+
+data class QuoteData(
+    val text: String,
+    val author: String,
+)
+
+data class FocusStatsData(
+    val totalSessions: Int = 0,
+    val totalDuration: String = "0 mins",
+    val rawDuration: Double = 0.0,
+    val longestSession: String = "0 mins",
+)
+
+data class HabitStatItem(
+    val habitName: String,
+    val completionRate: Double,
+    val logsTracked: Int,
+    val logsCompleted: Int,
+)
+
+data class IntentStatItem(
+    val intentName: String,
+    val status: String,
+)
+
+data class SummaryData(
+    val dateRange: String = "",
+    val totalPoints: Int = 0,
+    val focus: FocusStatsData = FocusStatsData(),
+    val habits: List<HabitStatItem> = emptyList(),
+    val intents: List<IntentStatItem> = emptyList(),
+    val tasksCompleted: Int = 0,
+    val labels: List<String> = emptyList(),
+    val dailyFocus: List<Double> = emptyList(),
+    val dailyHabits: List<Int> = emptyList(),
+    val dailyPoints: List<Int> = emptyList(),
+    val peakHours: List<Int> = List(24) { 0 },
+)
+
+data class AISettingsData(
+    val provider: String = "gemini",
+    val model: String = "",
+    val hasToken: Boolean = false,
+    val baseUrl: String = "",
+)
+
+data class GeneratedJournalData(
+    val title: String,
+    val content: String,
+)
+
 data class DashboardData(
     val userName: String = "",
     val totalPoints: Int = 0,
